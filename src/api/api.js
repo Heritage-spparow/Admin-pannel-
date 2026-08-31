@@ -155,7 +155,16 @@ export const adminAPI = {
       params: { since },
     }),
 };
+export const couponAPI = {
+  getProducts: () =>
+    api.get("/coupons/products"),
 
+  create: (data) =>
+    api.post("/coupons", data),
+
+  apply: (data) =>
+    api.post("/coupons/apply", data),
+};
 
 
 export const landingAPI = {

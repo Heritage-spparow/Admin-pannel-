@@ -27,6 +27,7 @@ const navigation = [
   { name: 'Add New Product', href: '/products/new', icon: Package },
   { name: 'Notification', href: '/notifications', icon: Bell },
   // { name: 'Search', href: '/search', icon: Search },
+  {name: 'Promotion' ,  href: '/coupons' , icon: Bell},
   {name: 'About', href: '/admin/about' , icon : User },
   { name: 'Admin', href: '/admin', icon: Settings },
 ];
