@@ -14,6 +14,7 @@ import {
 import api from "../api/api";
 
 const INITIAL_FORM = {
+  promotionType: "coupon",
   name: "",
   code: "",
   offerType: "percentage",
@@ -33,6 +34,7 @@ const INITIAL_FORM = {
   perUserLimit: "1",
 
   appliesToAllProducts: true,
+  collectionName: "",
   applicableProducts: [],
 };
 
@@ -40,6 +42,7 @@ export default function Coupons() {
   const [form, setForm] = useState(INITIAL_FORM);
 
   const [products, setProducts] = useState([]);
+  const [collections, setCollections] = useState([]);
   const [loadingProducts, setLoadingProducts] =
     useState(true);
 
@@ -58,6 +61,7 @@ export default function Coupons() {
 
   useEffect(() => {
     fetchProducts();
+    fetchCollections();
   }, []);
 
   const fetchProducts = async () => {
@@ -90,6 +94,17 @@ export default function Coupons() {
       );
     } finally {
       setLoadingProducts(false);
+    }
+  };
+
+  const fetchCollections = async () => {
+    try {
+      const response = await api.get("/coupons/collections");
+      if (response.data?.success) {
+        setCollections(response.data.collections || []);
+      }
+    } catch (error) {
+      console.error("Failed to load collections:", error);
     }
   };
 
@@ -137,9 +152,7 @@ export default function Coupons() {
           : "",
 
       getQuantity:
-        offerType === "buy_x_get_y_free" ||
-        offerType ===
-          "buy_x_get_y_discount"
+        offerType === "buy_x_get_y_free"
           ? prev.getQuantity
           : "",
 
@@ -227,14 +240,14 @@ export default function Coupons() {
   // =====================================================
 
   const validateForm = () => {
-    if (!form.name.trim()) {
+    if (form.promotionType === "coupon" && !form.name.trim()) {
       toast.error(
         "Promotion name is required"
       );
       return false;
     }
 
-    if (!form.code.trim()) {
+    if (form.promotionType === "coupon" && !form.code.trim()) {
       toast.error(
         "Coupon code is required"
       );
@@ -280,9 +293,6 @@ export default function Coupons() {
       const buy =
         Number(form.buyQuantity);
 
-      const get =
-        Number(form.getQuantity);
-
       if (
         !Number.isInteger(buy) ||
         buy < 1
@@ -294,12 +304,11 @@ export default function Coupons() {
       }
 
       if (
-        !Number.isInteger(get) ||
-        get < 1
+        form.offerType === "buy_x_get_y_free" &&
+        (!Number.isInteger(Number(form.getQuantity)) ||
+          Number(form.getQuantity) < 1)
       ) {
-        toast.error(
-          "Enter a valid Get quantity"
-        );
+        toast.error("Enter a valid Get quantity");
         return false;
       }
     }
@@ -381,7 +390,8 @@ export default function Coupons() {
 
     if (
       !form.appliesToAllProducts &&
-      form.applicableProducts.length === 0
+      form.applicableProducts.length === 0 &&
+      !form.collectionName
     ) {
       toast.error(
         "Select at least one product"
@@ -405,17 +415,18 @@ export default function Coupons() {
     setSubmitting(true);
 
     const payload = {
-      name: form.name.trim(),
-      code: form.code.trim().toUpperCase(),
+      promotionType: form.promotionType,
       offerType: form.offerType,
 
       appliesToAllProducts:
         form.appliesToAllProducts,
 
       applicableProducts:
-        form.appliesToAllProducts
+        form.appliesToAllProducts || form.collectionName
           ? []
           : form.applicableProducts,
+
+      collectionName: form.collectionName || null,
 
       minOrderValue:
         form.minOrderValue === ""
@@ -438,6 +449,11 @@ export default function Coupons() {
           : Number(form.perUserLimit),
     };
 
+    if (form.promotionType === "coupon") {
+      payload.name = form.name.trim();
+      payload.code = form.code.trim().toUpperCase();
+    }
+
     // Normal discount
     if (
       form.offerType === "percentage" ||
@@ -456,7 +472,9 @@ export default function Coupons() {
         Number(form.buyQuantity);
 
       payload.getQuantity =
-        Number(form.getQuantity);
+        form.offerType === "buy_x_get_y_free"
+          ? Number(form.getQuantity)
+          : null;
     }
 
     // Buy X Get Y with discount
@@ -571,11 +589,57 @@ export default function Coupons() {
 
         <div className="p-6 space-y-8">
 
+          {form.promotionType === "coupon" && <section>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">
+              Promotion type
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[
+                ["coupon", "Coupon promotion", "Customer enters a code at checkout."],
+                ["general", "General promotion", "Applied automatically to selected products."],
+              ].map(([value, label, description]) => (
+                <label
+                  key={value}
+                  className={`flex items-start gap-3 rounded-lg border p-4 cursor-pointer ${
+                    form.promotionType === value
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="promotionType"
+                    value={value}
+                    checked={form.promotionType === value}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        promotionType: e.target.value,
+                        name: e.target.value === "general" ? "" : prev.name,
+                        code: e.target.value === "general" ? "" : prev.code,
+                      }))
+                    }
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">
+                      {label}
+                    </span>
+                    <span className="block mt-1 text-xs text-gray-500">
+                      {description}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>}
+
           {/* =================================================
               BASIC DETAILS
           ================================================= */}
 
-          <section>
+          {form.promotionType === "coupon" && <section>
             <h3 className="text-sm font-semibold text-gray-900 mb-4">
               Basic Details
             </h3>
@@ -618,13 +682,13 @@ export default function Coupons() {
               </div>
 
             </div>
-          </section>
+          </section>}
 
           {/* =================================================
               OFFER TYPE
           ================================================= */}
 
-          <section>
+          {form.promotionType === "coupon" && <section>
             <h3 className="text-sm font-semibold text-gray-900 mb-4">
               Offer
             </h3>
@@ -657,7 +721,7 @@ export default function Coupons() {
                   </option>
 
                   <option value="buy_x_get_y_discount">
-                    Buy X Get Y Discount
+                    Buy X Get X Discount
                   </option>
                 </select>
               </div>
@@ -714,7 +778,9 @@ export default function Coupons() {
                   <Gift className="w-5 h-5 text-blue-600" />
 
                   <span className="text-sm font-semibold text-gray-900">
-                    Buy X Get Y Configuration
+                    {form.offerType === "buy_x_get_y_discount"
+                      ? "Buy X Get X Discount Configuration"
+                      : "Buy X Get Y Configuration"}
                   </span>
                 </div>
 
@@ -739,7 +805,7 @@ export default function Coupons() {
                     />
                   </div>
 
-                  <div>
+                  {form.offerType === "buy_x_get_y_free" && <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Get Quantity
                     </label>
@@ -756,7 +822,7 @@ export default function Coupons() {
                       placeholder="1"
                       className="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
-                  </div>
+                  </div>}
 
                   {form.offerType ===
                     "buy_x_get_y_discount" && (
@@ -788,21 +854,21 @@ export default function Coupons() {
                 </div>
 
                 <p className="mt-4 text-xs text-gray-500">
-                  Example: Buy 2, Get 1
+                  Example: Buy {form.buyQuantity || 2}
                   {form.offerType ===
                     "buy_x_get_y_discount"
-                    ? " at the selected discount."
+                    ? " products, get the selected discount on the eligible total."
                     : " free."}
                 </p>
               </div>
             )}
-          </section>
+          </section>}
 
           {/* =================================================
               CONDITIONS
           ================================================= */}
 
-          <section>
+          {form.promotionType === "coupon" && <section>
             <h3 className="text-sm font-semibold text-gray-900 mb-4">
               Conditions
             </h3>
@@ -893,13 +959,13 @@ export default function Coupons() {
                 className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-          </section>
+          </section>}
 
           {/* =================================================
               VALIDITY
           ================================================= */}
 
-          <section>
+          {form.promotionType === "coupon" && <section>
             <h3 className="text-sm font-semibold text-gray-900 mb-4">
               Validity
             </h3>
@@ -939,7 +1005,7 @@ export default function Coupons() {
               </div>
 
             </div>
-          </section>
+          </section>}
 
           {/* =================================================
               PRODUCTS
@@ -949,6 +1015,39 @@ export default function Coupons() {
             <h3 className="text-sm font-semibold text-gray-900 mb-4">
               Products
             </h3>
+
+            <div className="mb-5 max-w-md">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Apply to collection
+              </label>
+              <select
+                name="collectionName"
+                value={form.collectionName}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    collectionName: e.target.value,
+                    appliesToAllProducts: e.target.value
+                      ? false
+                      : prev.appliesToAllProducts,
+                    applicableProducts: e.target.value
+                      ? []
+                      : prev.applicableProducts,
+                  }))
+                }
+                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Select products manually</option>
+                {collections.map((collection) => (
+                  <option key={collection} value={collection}>
+                    {collection}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">
+                Example: selecting Guldasta applies the promotion to its active products.
+              </p>
+            </div>
 
             <label className="flex items-start gap-3 cursor-pointer">
               <input
@@ -963,6 +1062,7 @@ export default function Coupons() {
 
                   setForm((prev) => ({
                     ...prev,
+                    collectionName: checked ? "" : prev.collectionName,
                     appliesToAllProducts:
                       checked,
                     applicableProducts:
