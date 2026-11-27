@@ -26,6 +26,7 @@ import EditProduct from "./pages/EditProduct.jsx";
 import AdminLandingPage from "./pages/AdminLandingPage.jsx";
 import AboutEditor from "./pages/AboutEditor.jsx";
 import CoverImage from "./pages/CoverImage.jsx";
+import Campaigns from "./pages/Campaigns.jsx";
 
 const App = () => {
   return (
@@ -127,6 +128,14 @@ const App = () => {
                 element={
                   <RoleGuard allow={["admin"]}>
                     <Coupons />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/campaigns"
+                element={
+                  <RoleGuard allow={["admin"]}>
+                    <Campaigns />
                   </RoleGuard>
                 }
               />
